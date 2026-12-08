@@ -9,7 +9,17 @@ public_hostname: ai.labs.paritytech.io
 acme_email: parity-ai@parity.io
 
 admin_user: llmops
-admin_ssh_public_keys: []
+# The COMPLETE list of keys that can log in as admin_user. When non-empty,
+# 01-box.yml rewrites authorized_keys to exactly this — any key not listed here,
+# including one added by hand on the box, is removed on the next run. Public
+# keys only; one entry per operator, comment = who owns it.
+admin_ssh_public_keys:
+  # Rotated 2026-12-08, replacing the keys seeded from root at bootstrap and the
+  # CI deploy key. SHA256:E0xroWMFL4YXOqIy/hf7QSRMwu2etdZT6If5It8Hezw
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIArerSOc58yBT2s961SiCnhvwEmh4az1j2ly90rRp2ts parityai@llm-proxy-202612"
+  # Kept from the bootstrap set as a second way in.
+  # SHA256:QbaRPBe4PsvlJ1AHZ1LpJetaH3z50FW/Q7cMB2X34EM
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBs6kXQfoteOac57KvEov7rNOnwN3Q0zAdk1LLNhdAqk spongebob@spongebobs-MacBook-Pro.local"
 
 deploy_dir: /opt/team-llm
 acme_webroot: /var/www/letsencrypt

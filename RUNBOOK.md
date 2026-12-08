@@ -408,6 +408,37 @@ firewall or Docker → `01-box.yml`. Handlers restart only what changed.
 Postgres needs touching, because model rows reference a named credential rather than holding
 the secret.
 
+**Rotate the master key or the admin UI password.** `ansible-vault edit group_vars/all/vault.yml`
+— `litellm_master_key` (`echo "sk-$(openssl rand -hex 32)"`; it must start with `sk-`) and/or
+`ui_password` — then `ansible-playbook 03-stack.yml`. Teammates' virtual keys are unaffected:
+they are stored in Postgres independently of the master key. Everything in this repo reads the
+master key from the box's `.env` at run time, so nothing else needs editing; anything *outside*
+the repo holding the old key (a monitor, a personal script) gets 401s from then on. Verify
+with `GET /v1/models`: the new key returns 200, the old one 401. The master key also logs into
+`/ui`, so rotating `ui_password` alone does not lock out someone who holds it.
+
+**Rotate the vault password.** Store the new one in the team password manager first, then
+`ansible-vault rekey group_vars/all/vault.yml` and commit. Rekeying does **not** protect old
+copies: every earlier `vault.yml` in git history stays readable with the old password. If that
+password may have leaked, rotate the secrets inside too — everything except
+`litellm_salt_key`, which must never change.
+
+**Add or remove an operator.** `admin_ssh_public_keys` in `group_vars/all/vars.yml` is the
+complete list of keys that can log in as `llmops`; `01-box.yml` rewrites `authorized_keys` to
+exactly that list, removing anything added by hand. Edit the list, keep an SSH session open as
+a safety net, then:
+
+```bash
+ansible-playbook 01-box.yml --ask-vault-pass --check --diff   # only the authorised keys should change
+ansible-playbook 01-box.yml --ask-vault-pass
+ssh -i <new key> -o IdentitiesOnly=yes llmops@<box-ip> sudo -n true   # in a NEW terminal
+```
+
+Keep at least two keys listed — with one, losing it means the provider console. Root's
+`authorized_keys` is not ours to manage: Scaleway's `scw-fetch-ssh-keys` regenerates it from
+the **project's** SSH keys (console → Project → SSH keys), which are shared with every other
+instance in the project. Root login is disabled, so those keys cannot log in as things stand.
+
 **Never rotate `LITELLM_SALT_KEY` on a live deployment.** It encrypts what the admin UI writes,
 so rotating it destroys the model menu as well as any stored credentials.
 
@@ -482,4 +513,5 @@ the spend logs entirely. Almost always a pod row whose `0` pin was removed.
 
 **Locked out after SSH hardening.** Root login and password auth are off. Recover through the
 provider's console, restore a key into `/home/llmops/.ssh/authorized_keys`, and check
-`/etc/ssh/sshd_config.d/10-hardening.conf`.
+`/etc/ssh/sshd_config.d/10-hardening.conf`. Then add that key to `admin_ssh_public_keys` too —
+the next `01-box.yml` run rewrites the file and would remove a key that is only on the box.
