@@ -132,4 +132,9 @@
       is not answering, so the problem is in front of the containers: either DNS
       does not point here yet or 02-nginx.yml has not obtained a certificate.
       Run 02-nginx.yml and re-run this playbook.
-  when: stack_public_health.status | default(0) != 200
+  # uri does not run under --check, so in a dry run the probe is skipped and has
+  # no status at all. Without the skipped guard, default(0) turns "never probed"
+  # into "probe failed" and every dry run ends on this false alarm.
+  when:
+    - stack_public_health is not skipped
+    - stack_public_health.status | default(0) != 200
